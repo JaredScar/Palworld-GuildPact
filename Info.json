@@ -1,0 +1,8 @@
+{
+  "ModName": "GuildPact",
+  "ModVersion": "1.0.0",
+  "ModDescription": "Allows guilds to form alliances. Allied players, Pals, and structures cannot damage each other. Server-side only — no client install required.",
+  "ModAuthors": ["Badger"],
+  "IsServer": true,
+  "RequiredMods": []
+}

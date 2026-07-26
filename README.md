@@ -1,0 +1,205 @@
+# GuildPact
+
+A server-side only Palworld mod that lets guilds form alliances with each other. Allied guild members cannot damage each other, each other's structures, or each other's Pals. No client install required — works with crossplay (Steam, Xbox, PS5, Mac).
+
+---
+
+## Requirements
+
+- Palworld dedicated server (Windows only — UE4SS does not run on Linux)
+- [UE4SS v3.0.1](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v3.0.1)
+- Palworld server version: **1.0+**
+
+---
+
+## Installation
+
+> ### ⚠️ Back up your server saves BEFORE installing
+>
+> Installing UE4SS for the first time can cause the server to generate a new session identity on its next boot,
+> which assigns **new player IDs** to all players and may load a **fresh world** instead of your existing one.
+> This does NOT delete your saves — but recovering them without a backup is difficult.
+>
+> **Before you touch any files:**
+> 1. Stop the server
+> 2. Copy your entire save folder to a safe location:
+>    ```
+>    Pal\Saved\SaveGames\0\<your_save_folder>\   →   paste somewhere safe
+>    ```
+> 3. Then proceed with installation
+
+### Step 1 — Lock your server identity (do this first)
+
+Before installing UE4SS, set a fixed server name so the session identity never changes between restarts.
+
+Open (or create) `Pal\Saved\Config\WindowsServer\GameUserSettings.ini` and add under `[/Script/Pal.PalGameUserSettings]`:
+
+```ini
+DedicatedServerName=YourServerNameHere
+```
+
+Also add the following to `Pal\Saved\Config\WindowsServer\PalWorldSettings.ini` under `[/Script/Pal.PalGameWorldSettings]` to enable hourly auto-backups:
+
+```ini
+BackupSaveSpanSeconds=3600
+```
+
+### Step 2 — Install UE4SS
+
+> Skip if UE4SS is already installed on your server.
+
+1. Download `UE4SS_v3.0.1.zip` from the [UE4SS releases page](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v3.0.1)
+2. Extract the contents into:
+   ```
+   C:\palworld\Pal\Binaries\Win64\
+   ```
+3. Confirm `UE4SS.dll` and `UE4SS-settings.ini` now exist in that folder
+4. Open `UE4SS-settings.ini` and set:
+   ```ini
+   bUseUObjectArrayCache = false
+   ```
+   > This is required for Palworld — leaving it as `true` causes crashes
+
+### Step 3 — Install GuildPact
+
+1. Download the latest `GuildPact.zip` from the releases page
+2. Extract it into:
+   ```
+   C:\palworld\Pal\Binaries\Win64\ue4ss\Mods\
+   ```
+   The result should look like:
+   ```
+   C:\palworld\Pal\Binaries\Win64\ue4ss\Mods\
+   └── GuildPact\
+       ├── Scripts\
+       │   ├── main.lua
+       │   └── config.lua      ← edit this to configure the mod
+       ├── data\               (auto-created on first run)
+       ├── enabled.txt
+       └── Info.json
+   ```
+3. Confirm `enabled.txt` exists inside the `GuildPact` folder (contents don't matter — it just needs to exist)
+
+### Step 4 — Configure (optional)
+
+Edit `GuildPact\Scripts\config.lua` to customise the mod:
+
+| Setting | Default | Description |
+|---|---|---|
+| `command_prefix` | `!` | Prefix for all in-game commands. Do **not** use `/` — Palworld intercepts slash-commands as admin commands for non-admins |
+| `request_timeout` | `120` | Seconds before an ally request expires |
+| `max_alliances` | `0` | Max alliances per guild (`0` = unlimited) |
+| `protect_structures` | `true` | Block allied players from damaging each other's buildings |
+| `protect_pals` | `true` | Block allied Pals from damaging each other |
+| `debug_damage_log` | `false` | Enable verbose damage logging to `UE4SS.log` (for testing only) |
+
+### Step 5 — Restart the server
+
+```powershell
+# Stop the server, then relaunch with your usual flags
+C:\palworld\PalServer.exe -publiclobby -useperfthreads -NoAsyncLoadingThread -UseMultithreadForDS
+```
+
+Confirm the mod loaded by checking the UE4SS log at:
+```
+C:\palworld\Pal\Binaries\Win64\UE4SS.log
+```
+You should see a line like:
+```
+[GuildPact] Loaded. 0 guild(s) with alliance data. Commands: /ally | /acceptally | /breakally | /allies
+```
+
+---
+
+## In-Game Commands
+
+All commands are typed in the in-game chat. **Guild leader only.**
+
+> **Do not use `/` as the prefix.** Palworld's server intercepts all slash-commands as admin commands — non-admins receive "not an admin" and the command is blocked. The default prefix is `!`.
+
+| Command | Description |
+|---|---|
+| `!ally <GuildName>` | Send an alliance request to another guild |
+| `!acceptally` | Accept a pending alliance request |
+| `!breakally <GuildName>` | Dissolve an existing alliance |
+| `!allies` | List your guild's current allies |
+| `!guildpact` | Show command help in chat |
+
+> Guild names are **case-sensitive** and the target guild must have at least one member online for lookup to work.
+
+### Example flow
+
+1. Guild **Wolves** wants to ally with guild **Bears**
+2. The Wolves guild leader types: `!ally Bears`
+3. The Bears guild leader types: `!acceptally` within 120 seconds
+4. Both guilds are now allied — neither can damage each other, their structures, or their Pals
+5. Either guild leader can later type `!breakally <name>` to dissolve the alliance
+
+---
+
+## How It Works
+
+- Alliance state is stored in `GuildPact\data\alliances.lua` on the server (auto-created)
+- When a player deals damage to another player, the mod checks if they are in allied guilds before the damage applies
+- If allied, damage is set to 0 and the attacker sees a notification in chat
+- Alliances are bidirectional — if A allies B, B is automatically allied to A
+- Alliance state survives server restarts
+- Pending alliance requests expire after `request_timeout` seconds if not accepted
+
+**No client install needed.** Console and PC players all benefit from alliance protection automatically.
+
+---
+
+## Alliance data file
+
+Alliances are saved to:
+```
+C:\palworld\Pal\Binaries\Win64\ue4ss\Mods\GuildPact\data\alliances.lua
+```
+
+Server admins can manually edit this file to force or remove alliances — this is intentional. Do not edit the file while the server is running.
+
+---
+
+## Uninstalling
+
+1. Stop the server
+2. Delete the `GuildPact` folder from `ue4ss\Mods\`
+3. (Optional) The `data\alliances.lua` file is removed with the folder above
+4. Restart the server
+
+> **Warning:** Pocketpair recommends backing up your world save before adding or removing any mods. Mods can occasionally cause save corruption if removed mid-session.
+
+---
+
+## Known Issues & Compatibility
+
+- **Player ID shift on first UE4SS install** — When UE4SS is installed on a server that has never run it before, the server may generate a new session identity on its first boot. This causes all players to be assigned new IDs, so the server loads fresh character files instead of their existing ones. The old saves are not deleted. Fix: rename each player's old `.sav` and `_dps.sav` files to match their new ID (sort by file size — large = old character, tiny = new blank). Set `DedicatedServerName` in `GameUserSettings.ini` to prevent recurrence. **Always back up saves before installing.**
+- **UE4SS character-reset bug** — An active UE4SS regression can put players into character creation on connect even though their saves are intact. If this happens, see [this guide](https://low.ms/knowledgebase/how-can-i-add-mods-to-my-palworld-server) for the fix. It does not delete saves.
+- **After Palworld patches** — Major game updates can break UE4SS hooks. If the mod stops working after an update, check the UE4SS Discord for a compatible build before reinstalling.
+- **Linux servers** — UE4SS does not run on Linux dedicated servers. This mod is Windows-only.
+- **Message visibility** — All alliance notifications currently broadcast to all online players. Private per-player messaging requires a confirmed `PalPlayerController` client RPC, which is marked as TODO in the source. This is a cosmetic limitation only — protection logic is unaffected.
+
+---
+
+## Compatibility With Other Mods
+
+| Mod | Compatible | Notes |
+|---|---|---|
+| Offline Raid Protection | ✅ Yes | Both hook guild/damage logic but don't conflict |
+| PalZones | ✅ Yes | Zone rules apply independently |
+| Admin Commands | ✅ Yes | No overlap |
+| PalDefender | ✅ Yes | No overlap |
+| Server Performance Optimizer | ✅ Yes | No overlap |
+
+---
+
+## Support
+
+Report issues in the BadgerBit Discord. Include your `UE4SS.log` (with `debug_damage_log = true` enabled) and a description of what happened.
+
+---
+
+## License
+
+MIT — free to use, fork, and modify. Credit appreciated.
