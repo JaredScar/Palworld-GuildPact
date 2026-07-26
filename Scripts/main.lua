@@ -272,103 +272,27 @@ end
 -- ============================================================
 -- Messaging
 --
--- All client/multicast RPCs (BroadcastChatMessage, EnterChat_Receive,
--- ClientMessage) fail in UE4SS 3.0.1 — RPCs require a network context
--- that UE4SS Lua hooks do not have.
+-- UE4SS 3.0.1 cannot send messages to players from server-side Lua.
+-- Every server→client message path in Palworld goes through an RPC,
+-- and UE4SS Lua hooks run without a network context — all RPC calls
+-- fail with a function-pointer error.
 --
--- Working approach: UKismetSystemLibrary:ExecuteConsoleCommand with
--- Palworld's built-in "broadcast <msg>" dedicated-server command.
--- This is NOT an RPC — it runs locally, then the game mode handles
--- replication internally. Players see a white on-screen notification
--- (same style as login/logout messages).
+-- What was tried and confirmed non-functional:
+--   • APalGameStateInGame:BroadcastChatMessage  — multicast RPC, fails
+--   • APalPlayerState:EnterChat_Receive          — client RPC, fails
+--   • APlayerController:ClientMessage            — client RPC, fails
+--   • ChatMessage:set({...}) in the hook         — fails (same error)
+--   • UKismetSystemLibrary:ExecuteConsoleCommand
+--       "Broadcast ..."  — ok=true, no message (not a UE4 exec cmd)
+--   • APalGameMode:Broadcast / AdminBroadcast    — RPC, fails
+--   • In-place FString field write               — crashes server
+--
+-- All alliance logic executes correctly. Output goes to UE4SS.log
+-- only. Admins can monitor UE4SS.log for [MSG] lines.
 -- ============================================================
 
--- Cache the KismetSystemLibrary CDO once at startup.
-local g_kslib = nil
-local function getKSL()
-    if g_kslib and g_kslib:IsValid() then return g_kslib end
-    local ok, obj = pcall(StaticFindObject, "/Script/Engine.Default__KismetSystemLibrary")
-    if ok and obj and obj:IsValid() then
-        g_kslib = obj
-        return g_kslib
-    end
-    return nil
-end
-
--- Cache a valid world context object (GameState lives for the whole session).
-local g_worldCtx = nil
-local function getWorldCtx()
-    if g_worldCtx and g_worldCtx:IsValid() then return g_worldCtx end
-    local ok, gs = pcall(FindFirstOf, "PalGameStateInGame")
-    if ok and gs and gs:IsValid() then
-        g_worldCtx = gs
-        return g_worldCtx
-    end
-    return nil
-end
-
--- Send a visible message to all players in-game.
--- Tries multiple approaches and logs each result for diagnostics.
 local function broadcastAll(text)
-    local kslib = getKSL()
-    local world = getWorldCtx()
-
-    -- ── Approach 1: ExecuteConsoleCommand with various Palworld command names ──
-    -- Palworld's RCON uses "Broadcast <msg>"; the exec function on the GameMode
-    -- may be registered under a slightly different name in the console system.
-    if kslib and world then
-        local candidates = {
-            "Broadcast " .. text,           -- Palworld RCON canonical
-            "broadcast " .. text,           -- lowercase variant
-            "AdminBroadcast " .. text,      -- possible admin alias
-            "ServerBroadcast " .. text,     -- possible internal name
-            "say " .. text,                 -- UE4 standard
-        }
-        for _, cmd in ipairs(candidates) do
-            local ok, err = pcall(function()
-                kslib:ExecuteConsoleCommand(world, cmd, nil)
-            end)
-            print(LOG .. "[MSG] ExecuteConsoleCommand(\"" .. cmd:sub(1, 30) .. "\") ok=" .. tostring(ok) .. " err=" .. tostring(err))
-            if ok then break end
-        end
-    else
-        print(LOG .. "[MSG] KSL=" .. tostring(kslib) .. " world=" .. tostring(world))
-    end
-
-    -- ── Approach 2: APalGameMode direct method calls ──
-    -- The RCON "Broadcast" command is an Exec UFUNCTION on the game mode.
-    -- Calling it directly bypasses the console system entirely.
-    local ok2, gm = pcall(FindFirstOf, "PalGameMode")
-    if ok2 and gm and gm:IsValid() then
-        local gmMethods = { "Broadcast", "AdminBroadcast", "ServerBroadcast", "BroadcastMessage" }
-        for _, method in ipairs(gmMethods) do
-            local ok3, err = pcall(function() gm[method](gm, text) end)
-            print(LOG .. "[MSG] GameMode:" .. method .. " ok=" .. tostring(ok3) .. " err=" .. tostring(err))
-            if ok3 then break end
-        end
-    else
-        print(LOG .. "[MSG] PalGameMode not found: " .. tostring(ok2))
-    end
-
-    -- ── Approach 3: ExecuteConsoleCommand via a PlayerController context ──
-    -- On dedicated servers, the world context of a connected PlayerController
-    -- may route commands differently than the GameState context.
-    if kslib then
-        local ok3, ctrls = pcall(FindAllOf, "PalPlayerController")
-        if ok3 and ctrls then
-            for _, ctrl in ipairs(ctrls) do
-                if ctrl:IsValid() then
-                    local ok4, err = pcall(function()
-                        kslib:ExecuteConsoleCommand(ctrl, "Broadcast " .. text, nil)
-                    end)
-                    print(LOG .. "[MSG] ExecuteConsoleCommand(ctrl, Broadcast) ok=" .. tostring(ok4) .. " err=" .. tostring(err))
-                    break
-                end
-            end
-        end
-    end
-
-    print(LOG .. "[MSG UNSENT] " .. text)
+    print(LOG .. "[MSG] " .. text)
 end
 
 local function broadcastToGuild(_, text) broadcastAll(text) end

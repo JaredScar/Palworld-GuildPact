@@ -179,7 +179,7 @@ Server admins can manually edit this file to force or remove alliances — this 
 - **UE4SS character-reset bug** — An active UE4SS regression can put players into character creation on connect even though their saves are intact. If this happens, see [this guide](https://low.ms/knowledgebase/how-can-i-add-mods-to-my-palworld-server) for the fix. It does not delete saves.
 - **After Palworld patches** — Major game updates can break UE4SS hooks. If the mod stops working after an update, check the UE4SS Discord for a compatible build before reinstalling.
 - **Linux servers** — UE4SS does not run on Linux dedicated servers. This mod is Windows-only.
-- **Message visibility** — All alliance notifications currently broadcast to all online players. Private per-player messaging requires a confirmed `PalPlayerController` client RPC, which is marked as TODO in the source. This is a cosmetic limitation only — protection logic is unaffected.
+- **No in-game message feedback** — UE4SS 3.0.1 cannot send messages to players from server-side Lua. Every server→client text path in Palworld is an RPC, and UE4SS Lua runs without the network context required to dispatch RPCs. All alliance commands execute correctly (alliances form, protection is active), but players receive no visible confirmation. Command results are logged to `UE4SS.log` with a `[MSG]` prefix for server admins to monitor. This is a UE4SS engine limitation — not fixable in mod Lua code until UE4SS gains RPC dispatch support.
 
 ---
 
