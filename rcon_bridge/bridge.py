@@ -43,6 +43,10 @@ class RconClient:
         return struct.pack("<iii", size, req_id, ptype) + payload
 
     def _recv_n(self, n: int) -> bytes:
+        # Guard against malformed/malicious packets claiming huge sizes.
+        # Largest legitimate RCON response is well under 4 KB.
+        if n > 4096:
+            raise RconError(f"Packet size {n} exceeds 4096-byte safety limit")
         buf = b""
         while len(buf) < n:
             chunk = self._sock.recv(n - len(buf))
@@ -206,7 +210,7 @@ def main():
                     rcon.connect()
                     print("[Bridge] RCON connected.")
 
-                rcon.run(f"Broadcast {msg}")
+                rcon.run(f"Broadcast {msg.replace(chr(10), ' ').replace(chr(13), ' ')}")
                 break
 
             except RconError as exc:
