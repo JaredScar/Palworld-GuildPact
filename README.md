@@ -150,7 +150,86 @@ All commands are typed in the in-game chat. **Guild leader only.**
 
 ---
 
-## Alliance data file
+## Optional: Enable In-Game Messages (RCON Bridge)
+
+By default, GuildPact commands execute silently — alliances form and protection works, but players receive no visible confirmation in chat. This is a UE4SS 3.0.1 limitation (the mod runtime cannot send messages to clients directly).
+
+The included **RCON Bridge** solves this. It is a small Python script that watches `UE4SS.log` for `[MSG]` lines from GuildPact and forwards them to all players via Palworld's built-in RCON `Broadcast` command. It runs alongside the server on the same machine (or any machine with network access to the server).
+
+### Step 1 — Enable RCON on your server
+
+Open `Pal\Saved\Config\WindowsServer\PalWorldSettings.ini` and add under `[/Script/Pal.PalGameWorldSettings]`:
+
+```ini
+RCONEnabled=True
+RCONPort=25575
+AdminPassword=your_strong_password_here
+```
+
+Restart the server after saving.
+
+> `AdminPassword` is also used for in-game admin slash-commands. Choose a strong password and keep it private.
+
+### Step 2 — Install Python
+
+The bridge requires **Python 3.7 or newer** with no external libraries.
+
+- Download from [python.org](https://www.python.org/downloads/)
+- During install, tick **"Add Python to PATH"**
+- Verify: open a Command Prompt and run `python --version`
+
+### Step 3 — Configure the bridge
+
+1. Navigate to `GuildPact\rcon_bridge\`
+2. Copy `config.ini.example` → `config.ini`
+3. Edit `config.ini`:
+
+```ini
+[rcon]
+host     = 127.0.0.1          ; server IP (127.0.0.1 if bridge runs on same machine)
+port     = 25575               ; must match RCONPort in PalWorldSettings.ini
+password = your_strong_password_here  ; must match AdminPassword
+
+[paths]
+ue4ss_log = C:\palworld\Pal\Binaries\Win64\UE4SS.log  ; adjust to your install path
+```
+
+> `config.ini` is **gitignored** — your password will never be committed to the repository.
+
+### Step 4 — Run the bridge
+
+Double-click `rcon_bridge\start.bat`, or run from a terminal:
+
+```powershell
+python rcon_bridge\bridge.py
+```
+
+You should see:
+
+```
+GuildPact RCON Bridge
+=====================
+[Bridge] RCON target: 127.0.0.1:25575
+[Bridge] Watching  : C:\palworld\Pal\Binaries\Win64\UE4SS.log
+[Bridge] Log opened.
+[Bridge] RCON connected.
+```
+
+Keep this window open while the server is running. When a player uses a GuildPact command, the bridge prints the message and it appears as a white on-screen notification for all players.
+
+### Keeping the bridge running automatically
+
+To auto-start the bridge with Windows, add a Scheduled Task:
+
+```powershell
+schtasks /create /tn "GuildPact Bridge" /tr "C:\palworld\GuildPact\rcon_bridge\start.bat" /sc onlogon /ru SYSTEM
+```
+
+Or add it to your existing server startup script.
+
+---
+
+
 
 Alliances are saved to:
 ```
@@ -179,7 +258,7 @@ Server admins can manually edit this file to force or remove alliances — this 
 - **UE4SS character-reset bug** — An active UE4SS regression can put players into character creation on connect even though their saves are intact. If this happens, see [this guide](https://low.ms/knowledgebase/how-can-i-add-mods-to-my-palworld-server) for the fix. It does not delete saves.
 - **After Palworld patches** — Major game updates can break UE4SS hooks. If the mod stops working after an update, check the UE4SS Discord for a compatible build before reinstalling.
 - **Linux servers** — UE4SS does not run on Linux dedicated servers. This mod is Windows-only.
-- **No in-game message feedback** — UE4SS 3.0.1 cannot send messages to players from server-side Lua. Every server→client text path in Palworld is an RPC, and UE4SS Lua runs without the network context required to dispatch RPCs. All alliance commands execute correctly (alliances form, protection is active), but players receive no visible confirmation. Command results are logged to `UE4SS.log` with a `[MSG]` prefix for server admins to monitor. This is a UE4SS engine limitation — not fixable in mod Lua code until UE4SS gains RPC dispatch support.
+- **No in-game message feedback (without RCON bridge)** — UE4SS 3.0.1 cannot send messages to players from server-side Lua. Every server→client text path in Palworld is an RPC, and UE4SS Lua runs without the network context required to dispatch RPCs. **Workaround:** use the included RCON Bridge (see [Enable In-Game Messages](#optional-enable-in-game-messages-rcon-bridge) above). Without the bridge, commands execute silently — alliances still form and protection is active, but players receive no visible confirmation.
 
 ---
 

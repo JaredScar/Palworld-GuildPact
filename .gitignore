@@ -4,6 +4,9 @@ data/alliances.lua
 # UE4SS probe temp file
 data/__probe__.tmp
 
+# RCON bridge config contains password — never commit it
+rcon_bridge/config.ini
+
 # OS
 Thumbs.db
 .DS_Store

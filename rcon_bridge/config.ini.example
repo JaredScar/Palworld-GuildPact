@@ -1,0 +1,19 @@
+[rcon]
+; IP address of the Palworld server.
+; Use 127.0.0.1 if the bridge runs on the same machine as the server.
+host = 127.0.0.1
+
+; RCON port — must match RCONPort in PalWorldSettings.ini (default: 25575).
+port = 25575
+
+; RCON password — must match AdminPassword in PalWorldSettings.ini.
+password = your_password_here
+
+[paths]
+; Full path to UE4SS.log on the server machine.
+; Adjust the drive letter and folder name to match your install.
+ue4ss_log = C:\palworld\Pal\Binaries\Win64\UE4SS.log
+
+[bridge]
+; Seconds to wait before retrying after a lost RCON connection.
+reconnect_delay = 5
