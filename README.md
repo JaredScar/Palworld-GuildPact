@@ -106,7 +106,7 @@ C:\palworld\Pal\Binaries\Win64\UE4SS.log
 ```
 You should see a line like:
 ```
-[GuildPact] Loaded. 0 guild(s) with alliance data. Commands: /ally | /acceptally | /breakally | /allies
+[GuildPact] Loaded. 0 guild(s) with alliance data. Commands: !ally | !acceptally | !breakally | !allies
 ```
 
 ---
@@ -175,6 +175,7 @@ Server admins can manually edit this file to force or remove alliances — this 
 ## Known Issues & Compatibility
 
 - **Player ID shift on first UE4SS install** — When UE4SS is installed on a server that has never run it before, the server may generate a new session identity on its first boot. This causes all players to be assigned new IDs, so the server loads fresh character files instead of their existing ones. The old saves are not deleted. Fix: rename each player's old `.sav` and `_dps.sav` files to match their new ID (sort by file size — large = old character, tiny = new blank). Set `DedicatedServerName` in `GameUserSettings.ini` to prevent recurrence. **Always back up saves before installing.**
+- **Corrupted or unreadable save files** — If your `.sav` files become corrupted or you need to inspect, convert, or repair player/world saves, use [PalworldSaveTools](https://github.com/deafdudecomputers/PalworldSaveTools). It can decode binary `.sav` files to JSON and re-encode them, making manual save editing and recovery possible.
 - **UE4SS character-reset bug** — An active UE4SS regression can put players into character creation on connect even though their saves are intact. If this happens, see [this guide](https://low.ms/knowledgebase/how-can-i-add-mods-to-my-palworld-server) for the fix. It does not delete saves.
 - **After Palworld patches** — Major game updates can break UE4SS hooks. If the mod stops working after an update, check the UE4SS Discord for a compatible build before reinstalling.
 - **Linux servers** — UE4SS does not run on Linux dedicated servers. This mod is Windows-only.
